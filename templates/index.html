@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>California Housing Price Predictor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      color: #eee;
+    }
+    header {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding: 1.2rem 2rem;
+      display: flex; align-items: center; gap: 12px;
+    }
+    header h1 { font-size: 1.4rem; color: #4fc3f7; }
+    header span { font-size: 0.85rem; color: #aaa; margin-left: auto; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 1.8rem;
+      margin-bottom: 1.5rem;
+      backdrop-filter: blur(8px);
+    }
+    .card h2 { font-size: 1.1rem; color: #4fc3f7; margin-bottom: 1.2rem;
+               display: flex; align-items: center; gap: 8px; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .field label { display: block; font-size: 0.78rem; color: #aaa;
+                   margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .field input {
+      width: 100%; padding: 10px 14px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.08);
+      color: #fff; font-size: 0.95rem; outline: none;
+      transition: border 0.2s;
+    }
+    .field input:focus { border-color: #4fc3f7; }
+
+    .hint { font-size: 0.72rem; color: #777; margin-top: 3px; }
+
+    .btn-row { display: flex; gap: 1rem; margin-top: 1.2rem; flex-wrap: wrap; }
+    .btn {
+      padding: 12px 28px; border-radius: 10px; border: none;
+      font-size: 1rem; font-weight: 600; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: linear-gradient(135deg, #4fc3f7, #1976d2); color: #fff; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(79,195,247,0.3); }
+    .btn-secondary { background: rgba(255,255,255,0.1); color: #ddd; border: 1px solid rgba(255,255,255,0.2); }
+    .btn-secondary:hover { background: rgba(255,255,255,0.18); }
+
+    #loading { display: none; text-align: center; padding: 1rem;
+               color: #4fc3f7; font-size: 0.95rem; }
+    .spinner { display: inline-block; width: 18px; height: 18px;
+               border: 2px solid rgba(79,195,247,0.3);
+               border-top-color: #4fc3f7; border-radius: 50%;
+               animation: spin 0.7s linear infinite; margin-right: 8px; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #results { display: none; }
+
+    .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+    .reg-box {
+      background: linear-gradient(135deg, rgba(79,195,247,0.15), rgba(25,118,210,0.15));
+      border: 1px solid rgba(79,195,247,0.3); border-radius: 12px;
+      padding: 1.4rem; text-align: center; grid-column: span 2;
+    }
+    .reg-box .label { font-size: 0.82rem; color: #aaa; text-transform: uppercase; margin-bottom: 6px; }
+    .reg-box .value { font-size: 2.4rem; font-weight: 700; color: #4fc3f7; }
+    .reg-box .sub { font-size: 0.8rem; color: #999; margin-top: 4px; }
+
+    .cls-box {
+      border-radius: 12px; padding: 1.2rem; text-align: center;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .cls-box .model-name { font-size: 0.75rem; color: #aaa; text-transform: uppercase; margin-bottom: 8px; }
+    .cls-box .cls-label { font-size: 1.25rem; font-weight: 700; margin-bottom: 6px; }
+    .cls-box .proba-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1);
+                          margin-top: 8px; overflow: hidden; }
+    .cls-box .proba-fill { height: 100%; border-radius: 3px; }
+
+    .proba-labels { display: flex; justify-content: space-between;
+                    font-size: 0.7rem; color: #888; margin-top: 4px; }
+
+    .error-box { color: #e74c3c; padding: 1rem;
+                 background: rgba(231,76,60,0.1); border-radius: 8px;
+                 border: 1px solid rgba(231,76,60,0.3); }
+
+    .example-btn {
+      font-size: 0.78rem; padding: 5px 12px; border-radius: 6px;
+      background: rgba(79,195,247,0.1); border: 1px solid rgba(79,195,247,0.3);
+      color: #4fc3f7; cursor: pointer; transition: all 0.2s;
+    }
+    .example-btn:hover { background: rgba(79,195,247,0.2); }
+    .examples-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+
+    footer { text-align: center; padding: 2rem; color: #555; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>🏠</div>
+  <h1>California Housing Price Predictor</h1>
+  <span>CS33002 — Applications Development Lab</span>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>📊 Input Features</h2>
+
+    <div class="examples-row">
+      <span style="font-size:0.8rem;color:#aaa;align-self:center;">Quick examples:</span>
+      <button class="example-btn" onclick="loadExample('affluent')">Affluent Area</button>
+      <button class="example-btn" onclick="loadExample('average')">Average Area</button>
+      <button class="example-btn" onclick="loadExample('low')">Low Income Area</button>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label>MedInc — Median Income</label>
+        <input type="number" id="MedInc" step="0.1" value="5.0" min="0"/>
+        <div class="hint">In $10,000 units (e.g., 5.0 = $50,000)</div>
+      </div>
+      <div class="field">
+        <label>HouseAge — Median House Age</label>
+        <input type="number" id="HouseAge" step="1" value="20" min="0" max="60"/>
+        <div class="hint">Years (1–52)</div>
+      </div>
+      <div class="field">
+        <label>AveRooms — Avg Rooms / Household</label>
+        <input type="number" id="AveRooms" step="0.1" value="5.5" min="0"/>
+        <div class="hint">Typical range: 3–10</div>
+      </div>
+      <div class="field">
+        <label>AveBedrms — Avg Bedrooms / Household</label>
+        <input type="number" id="AveBedrms" step="0.1" value="1.0" min="0"/>
+        <div class="hint">Typical range: 0.8–2.0</div>
+      </div>
+      <div class="field">
+        <label>Population — Block Group Population</label>
+        <input type="number" id="Population" step="10" value="1200" min="0"/>
+        <div class="hint">Typical range: 200–5,000</div>
+      </div>
+      <div class="field">
+        <label>AveOccup — Avg Household Occupancy</label>
+        <input type="number" id="AveOccup" step="0.1" value="2.5" min="0"/>
+        <div class="hint">Typical range: 2–4</div>
+      </div>
+      <div class="field">
+        <label>Latitude</label>
+        <input type="number" id="Latitude" step="0.01" value="34.0" min="32" max="42"/>
+        <div class="hint">California: 32.5–42.0</div>
+      </div>
+      <div class="field">
+        <label>Longitude</label>
+        <input type="number" id="Longitude" step="0.01" value="-118.0" min="-125" max="-114"/>
+        <div class="hint">California: -124.5 to -114.3</div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="predict()">🔮 Predict</button>
+      <button class="btn btn-secondary" onclick="resetForm()">↺ Reset</button>
+    </div>
+  </div>
+
+  <div id="loading">
+    <span class="spinner"></span>Running ML Models...
+  </div>
+
+  <div id="results" class="card">
+    <h2>📈 Prediction Results</h2>
+    <div id="results-inner"></div>
+  </div>
+
+</div>
+
+<footer>CS33002 Applications Development Laboratory · California Housing Dataset · sklearn.datasets</footer>
+
+<script>
+const examples = {
+  affluent: { MedInc: 10.5, HouseAge: 15, AveRooms: 7.2, AveBedrms: 1.1,
+              Population: 800, AveOccup: 2.3, Latitude: 37.45, Longitude: -122.15 },
+  average:  { MedInc: 4.5,  HouseAge: 28, AveRooms: 5.2, AveBedrms: 1.0,
+              Population: 1500, AveOccup: 2.8, Latitude: 34.10, Longitude: -118.30 },
+  low:      { MedInc: 1.8,  HouseAge: 45, AveRooms: 3.5, AveBedrms: 1.2,
+              Population: 2800, AveOccup: 3.8, Latitude: 34.05, Longitude: -118.20 },
+};
+
+function loadExample(key) {
+  const ex = examples[key];
+  Object.keys(ex).forEach(k => { document.getElementById(k).value = ex[k]; });
+}
+
+function resetForm() {
+  ['MedInc','HouseAge','AveRooms','AveBedrms','Population','AveOccup','Latitude','Longitude']
+    .forEach(f => { document.getElementById(f).value = ''; });
+  document.getElementById('results').style.display = 'none';
+}
+
+async function predict() {
+  const fields = ['MedInc','HouseAge','AveRooms','AveBedrms','Population','AveOccup','Latitude','Longitude'];
+  const payload = {};
+  for (const f of fields) {
+    const v = document.getElementById(f).value;
+    if (v === '') { alert(`Please fill in ${f}`); return; }
+    payload[f] = parseFloat(v);
+  }
+
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('results').style.display = 'none';
+
+  try {
+    const resp = await fetch('/predict', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await resp.json();
+    document.getElementById('loading').style.display = 'none';
+
+    if (data.status === 'error') {
+      document.getElementById('results-inner').innerHTML =
+        `<div class="error-box">❌ Error: ${data.message}</div>`;
+      document.getElementById('results').style.display = 'block';
+      return;
+    }
+
+    const r = data.regression;
+    const c = data.classification;
+    const fmt = n => '$' + n.toLocaleString('en-US', {maximumFractionDigits:0});
+
+    const probaBar = (probs, color) => {
+      return `
+        <div class="proba-bar"><div class="proba-fill" style="width:${probs[2]*100}%;background:${color}"></div></div>
+        <div class="proba-labels">
+          <span>Low: ${(probs[0]*100).toFixed(1)}%</span>
+          <span>Med: ${(probs[1]*100).toFixed(1)}%</span>
+          <span>High: ${(probs[2]*100).toFixed(1)}%</span>
+        </div>`;
+    };
+
+    document.getElementById('results-inner').innerHTML = `
+      <div class="result-grid">
+        <div class="reg-box">
+          <div class="label">Predicted Median House Value (Multiple Linear Regression)</div>
+          <div class="value">${fmt(r.predicted_value)}</div>
+          <div class="sub">Median house value for this block group</div>
+        </div>
+
+        <div class="cls-box" style="background:rgba(79,195,247,0.07)">
+          <div class="model-name">🌲 Random Forest</div>
+          <div class="cls-label" style="color:${c.random_forest.color}">${c.random_forest.label}</div>
+          ${probaBar(c.random_forest.probabilities, c.random_forest.color)}
+        </div>
+
+        <div class="cls-box" style="background:rgba(155,89,182,0.07)">
+          <div class="model-name">⚡ SVM</div>
+          <div class="cls-label" style="color:${c.svm.color}">${c.svm.label}</div>
+          <div style="font-size:0.78rem;color:#777;margin-top:6px">Kernel-based classification</div>
+        </div>
+
+        <div class="cls-box" style="background:rgba(46,204,113,0.07);grid-column:span 2">
+          <div class="model-name">🧠 Neural Network (MLP)</div>
+          <div class="cls-label" style="color:${c.neural_network.color}">${c.neural_network.label}</div>
+          ${probaBar(c.neural_network.probabilities, c.neural_network.color)}
+        </div>
+      </div>`;
+
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('results-inner').innerHTML =
+      `<div class="error-box">❌ Network error. Make sure Flask server is running.</div>`;
+    document.getElementById('results').style.display = 'block';
+  }
+}
+</script>
+</body>
+</html>
